@@ -1,0 +1,72 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+resources:
+ repositories:
+   - repository: AzureBluePrints
+     type: git
+     name: TAL.Devops.AzureBluePrints/TAL.Devops.AzureBluePrints
+     ref: release/blueprints-v3
+
+variables:
+- name: major
+  value: 1
+- name: minor
+  value: 0
+- name: buildNumberSemVerCorrected
+  value: ${{ lower(replace(variables['Build.SourceBranchName'], '.', '-')) }}
+- template: CICDPipeline/variables/change-config.yml
+name: $(major).$(minor)$(Rev:.r)
+
+stages:
+  - stage:
+    displayName: Build Python Backend
+    jobs:
+    - job:
+      displayName: "Build job"
+      steps:
+      - task: UsePythonVersion@0
+        continueOnError: false
+        inputs:
+          versionSpec: '3.11'
+      # Install once for snyk, then install in venv for package deploy
+      - script: |
+          python -m venv antenv
+          source antenv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip list
+        workingDirectory: $(System.DefaultWorkingDirectory)
+        displayName: "Install requirements"
+
+      - task: ArchiveFiles@2
+        continueOnError: false
+        displayName: 'Packaging Artifact - Archive Files to zip'
+        inputs:
+          rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+          includeRootFolder: false
+          archiveType: zip
+          archiveFile: $(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip
+          replaceExistingArchive: true
+
+      - task: PublishBuildArtifacts@1
+        continueOnError: false
+        displayName: 'Publish the Artifacts'
+        inputs:
+          PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+          ArtifactName: 'drop'
+          publishLocation: 'Container'
+
+      - template: templates/utility-templates/set-variables-variablegroup-template.yml@AzureBluePrints
+        parameters:
+          project: $(projectName)
+          # groupId: $(variableGroupId)
+          # changeRequestNumber: $(changeRequestNumber)

@@ -1,0 +1,4 @@
+variables:
+  changeRequestNumber: ''
+  variableGroupId: ''
+  projectName: 'TAL.DIGITAL.ClaimsMedicalDocSummaryPOC'
